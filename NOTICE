@@ -1,0 +1,8 @@
+livekit-plugins-euphon
+Copyright 2026 TetiAI S.R.L.
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The event semantics of the VAD stream follow the Silero plugin of LiveKit Agents
+(Copyright 2023 LiveKit, Inc., Apache License 2.0). This is a community plugin,
+not made or endorsed by LiveKit, Inc.
