@@ -15,8 +15,8 @@ from livekit.plugins import euphon_vad_r
 from livekit.plugins.euphon_vad_r import turn_detector, vad
 from livekit.plugins.euphon_vad_r._audio import Framer
 
-QUIET, HESITATES, TALK = 0, 1000, 8000
-MODEL = {QUIET: (0.02, 0.9), HESITATES: (0.02, 0.1), TALK: (0.95, 0.0)}
+QUIET, HESITATES, STORY, TALK = 0, 1000, 5000, 8000
+MODEL = {QUIET: (0.02, 0.9), HESITATES: (0.02, 0.1), STORY: (0.95, 0.0), TALK: (0.95, 0.0)}
 
 
 class ScriptedListener:
@@ -37,7 +37,7 @@ class ScriptedListener:
     def frame_outputs(self, user, agent):
         assert len(user) == len(agent) == 320
         speech, eot = MODEL[round(float(np.abs(user).max()) * 32768 / 1000) * 1000]
-        return {"vad": speech, "eot": eot, "barge_in": 0.0, "backchannel": 0.0, "para": np.zeros(4)}
+        return {"vad": speech, "eot": eot, "barge_in": 0.0, "backchannel": 0.9 if speech > 0.5 and np.abs(user).max() < 0.2 else 0.0, "para": np.zeros(4)}
 
     def push(self, user, agent):
         self.probabilities = self.frame_outputs(user, agent)
@@ -104,7 +104,7 @@ def test_any_input_format(rate, channels):
 
 
 async def settle(stream):
-    for _ in range(200):
+    for _ in range(4000):
         await asyncio.sleep(0.005)
         if stream._audio_ch.empty():
             await asyncio.sleep(0.02)
@@ -183,3 +183,20 @@ def test_the_model_is_read_once_per_process(monkeypatch):
     assert vad.shared_session(None, "int8") is vad.shared_session(None, "int8")
     vad.shared_session.cache_clear()
     assert calls == ["int8"]
+
+
+async def test_reactions_while_the_user_speaks_but_never_over_the_agent():
+    detector, heard = euphon_vad_r.TurnDetector(), []
+    detector.on("backchannel", heard.append)
+    stream = detector.stream()
+    for f in audio((6.0, STORY)):
+        stream.push_audio(f)
+    await settle(stream)
+    assert [round(e.t, 1) for e in heard] == [2.1, 4.6]  # not in the first 2 s, then 2.5 s apart
+    assert heard[0].data["probability"] == pytest.approx(0.9)
+    stream.on_start_of_agent_speech(0.0)
+    for f in audio((4.0, STORY)):
+        stream.push_audio(f)
+    await settle(stream)
+    assert len(heard) == 2
+    await stream.aclose()

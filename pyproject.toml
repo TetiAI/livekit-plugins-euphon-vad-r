@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "livekit-plugins-euphon-vad-r"
-version = "0.1.0"
-description = "Euphon VAD-R for LiveKit Agents: voice activity and end-of-turn detection from audio, on your own CPU"
+version = "0.2.0"
+description = "Euphon VAD-R for LiveKit Agents: voice activity, end of turn and backchannel timing from audio, on your own CPU"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]

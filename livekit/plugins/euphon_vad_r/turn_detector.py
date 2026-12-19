@@ -5,11 +5,11 @@ from __future__ import annotations
 import asyncio
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 from euphon_vadr import Listener
-from euphon_vadr.events import END_OF_TURN, SPEECH_START
+from euphon_vadr.events import BACKCHANNEL, END_OF_TURN, SPEECH_START
 
 from livekit import rtc
 from livekit.agents import utils
@@ -24,7 +24,7 @@ from .log import logger
 from .vad import open_listener
 
 
-class TurnDetector:
+class TurnDetector(rtc.EventEmitter[Literal["backchannel"]]):
     """Decides from the user's voice, without a transcript, whether they have finished.
 
     Example::
@@ -41,6 +41,13 @@ class TurnDetector:
     The prediction arrives when the model decides: by default after 0.6 s of silence, as soon as
     the probability reaches the calibrated threshold. ``max_delay`` is how long LiveKit waits
     when the model thinks the user has not finished; the published results use 1.5 s.
+
+    It also says when a short reaction ("mm-hm") fits while the user goes on speaking::
+
+        detector.on("backchannel", lambda ev: ...)   # ev.t, ev.data["probability"]
+
+    The model gives the moment, the application chooses the words and plays them. The event never
+    comes while the agent speaks. ``options={"reaction_rate": "low"}`` makes it rarer, "off" stops it.
     """
 
     def __init__(
@@ -58,6 +65,7 @@ class TurnDetector:
             options: Decision settings that replace the calibrated ones, e.g.
                 ``{"eot_min_silence_ms": 400, "eot_threshold": 0.47}``.
         """
+        super().__init__()
         self._source = (model_path, variant, options)
         self._threshold = open_listener(*self._source).logic.cfg.eot_threshold
 
@@ -85,6 +93,7 @@ class TurnDetectorStream:
         self._detector = detector
         self._listener = listener
         self._ended: float | None = None  # p(end of turn) when the model closed the turn
+        self._agent_speaking = False
         self._request: asyncio.Future[TurnDetectionEvent] | None = None
         self._audio_ch = aio.Chan[rtc.AudioFrame | None]()  # None: the turn was committed
         self._task = asyncio.create_task(self._main_task())
@@ -156,9 +165,11 @@ class TurnDetectorStream:
             self._audio_ch.send_nowait(None)
         self.cancel_inference()
 
-    def on_start_of_agent_speech(self, started_at: float) -> None: ...
+    def on_start_of_agent_speech(self, started_at: float) -> None:
+        self._agent_speaking = True
 
-    def on_end_of_agent_speech(self, ended_at: float) -> None: ...
+    def on_end_of_agent_speech(self, ended_at: float) -> None:
+        self._agent_speaking = False
 
     def on_start_of_user_speech(self, started_at: float, *, new_turn: bool) -> None: ...
 
@@ -191,5 +202,7 @@ class TurnDetectorStream:
                         elif event.type == END_OF_TURN:
                             self._ended = event.data["probability"]
                             self._resolve(self._ended)
+                        elif event.type == BACKCHANNEL and not self._agent_speaking:
+                            self._detector.emit("backchannel", event)
         finally:
             self._resolve(1.0)  # never leave the session waiting: it commits after min_delay
