@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "livekit-plugins-euphon"
+name = "livekit-plugins-euphon-vad-r"
 version = "0.1.0"
 description = "Euphon VAD-R for LiveKit Agents: voice activity and end-of-turn detection from audio, on your own CPU"
 readme = "README.md"
@@ -18,8 +18,8 @@ dependencies = ["livekit-agents>=1.9,<2", "euphon-vad-r>=1.1.2,<2", "numpy>=1.26
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]
 
 [project.urls]
-Repository = "https://github.com/TetiAI/livekit-plugins-euphon"
-Changelog = "https://github.com/TetiAI/livekit-plugins-euphon/blob/main/CHANGELOG.md"
+Repository = "https://github.com/TetiAI/livekit-plugins-euphon-vad-r"
+Changelog = "https://github.com/TetiAI/livekit-plugins-euphon-vad-r/blob/main/CHANGELOG.md"
 Model = "https://huggingface.co/tetiai/euphon-vad-r"
 
 [tool.setuptools.packages.find]

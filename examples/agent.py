@@ -1,18 +1,18 @@
 """A voice agent with Euphon VAD-R for voice activity and end of turn.
 
-pip install livekit-plugins-euphon
+pip install livekit-plugins-euphon-vad-r
 export LIVEKIT_URL=... LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=...
 python agent.py dev
 """
 
 from livekit.agents import Agent, AgentServer, AgentSession, JobContext, JobProcess, cli, inference
-from livekit.plugins import euphon
+from livekit.plugins import euphon_vad_r
 
 server = AgentServer()
 
 
 def prewarm(proc: JobProcess) -> None:
-    proc.userdata["vad"] = euphon.VAD.load()
+    proc.userdata["vad"] = euphon_vad_r.VAD.load()
 
 
 server.setup_fnc = prewarm
@@ -23,7 +23,7 @@ async def entrypoint(ctx: JobContext) -> None:
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
         turn_handling={
-            "turn_detection": euphon.TurnDetector(),
+            "turn_detection": euphon_vad_r.TurnDetector(),
             "endpointing": {"min_delay": 0.3, "max_delay": 1.5},
         },
         stt=inference.STT("deepgram/nova-3", language="multi"),

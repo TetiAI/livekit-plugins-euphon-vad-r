@@ -11,9 +11,9 @@ from euphon_vadr.logic import EventLogic
 from livekit import rtc
 from livekit.agents.vad import VADEventType
 from livekit.agents.voice.turn import _StreamingTurnDetector, _StreamingTurnDetectorStream
-from livekit.plugins import euphon
-from livekit.plugins.euphon import turn_detector, vad
-from livekit.plugins.euphon._audio import Framer
+from livekit.plugins import euphon_vad_r
+from livekit.plugins.euphon_vad_r import turn_detector, vad
+from livekit.plugins.euphon_vad_r._audio import Framer
 
 QUIET, HESITATES, TALK = 0, 1000, 8000
 MODEL = {QUIET: (0.02, 0.9), HESITATES: (0.02, 0.1), TALK: (0.95, 0.0)}
@@ -66,7 +66,7 @@ async def vad_events(stream):
 
 
 async def test_vad_segments_and_their_audio():
-    stream = euphon.VAD.load().stream()
+    stream = euphon_vad_r.VAD.load().stream()
     for f in audio((1.0, QUIET), (1.0, TALK), (0.3, QUIET), (0.5, TALK), (1.0, QUIET)):
         stream.push_frame(f)
     events = await vad_events(stream)
@@ -83,7 +83,7 @@ async def test_vad_segments_and_their_audio():
 
 
 async def test_vad_flush_is_a_hard_boundary():
-    stream = euphon.VAD.load().stream()
+    stream = euphon_vad_r.VAD.load().stream()
     for f in audio((0.5, TALK)):
         stream.push_frame(f)
     stream.flush()
@@ -112,7 +112,7 @@ async def settle(stream):
 
 
 async def test_detector_is_what_livekit_expects():
-    detector = euphon.TurnDetector()
+    detector = euphon_vad_r.TurnDetector()
     assert isinstance(detector, _StreamingTurnDetector)
     stream = detector.stream()
     assert isinstance(stream, _StreamingTurnDetectorStream)
@@ -122,7 +122,7 @@ async def test_detector_is_what_livekit_expects():
 
 
 async def test_prediction_comes_when_the_model_decides():
-    stream = euphon.TurnDetector().stream()
+    stream = euphon_vad_r.TurnDetector().stream()
     for f in audio((1.0, TALK), (0.4, QUIET)):
         stream.push_audio(f)
     await settle(stream)
@@ -138,7 +138,7 @@ async def test_prediction_comes_when_the_model_decides():
 
 
 async def test_hesitation_is_not_an_end_of_turn():
-    stream = euphon.TurnDetector().stream()
+    stream = euphon_vad_r.TurnDetector().stream()
     for f in audio((1.0, TALK), (0.3, HESITATES)):
         stream.push_audio(f)
     await settle(stream)
@@ -155,7 +155,7 @@ async def test_hesitation_is_not_an_end_of_turn():
 
 
 async def test_turns_follow_each_other_and_nothing_hangs():
-    stream = euphon.TurnDetector().stream()
+    stream = euphon_vad_r.TurnDetector().stream()
     for _ in range(2):
         for f in audio((0.5, TALK), (0.7, QUIET)):
             stream.push_audio(f)

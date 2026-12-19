@@ -32,7 +32,7 @@ class TurnDetector:
         session = AgentSession(
             vad=ctx.proc.userdata["vad"],
             turn_handling={
-                "turn_detection": euphon.TurnDetector(),
+                "turn_detection": euphon_vad_r.TurnDetector(),
                 "endpointing": {"min_delay": 0.3, "max_delay": 1.5},
             },
             ...
