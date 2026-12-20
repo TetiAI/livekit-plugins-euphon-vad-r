@@ -48,6 +48,10 @@ class TurnDetector(rtc.EventEmitter[Literal["backchannel"]]):
 
     The model gives the moment, the application chooses the words and plays them. The event never
     comes while the agent speaks. ``options={"reaction_rate": "low"}`` makes it rarer, "off" stops it.
+
+    With ``reactions=True`` and ``detector.listen_to(session)`` it also says *which* reaction fits, read
+    from the transcript by Euphon Backchannel-R: ``ev.data["reaction"]`` is ``continuer``, ``empathy``,
+    ``positive``... or ``none`` (better to say nothing). Then use one detector per session.
     """
 
     def __init__(
@@ -56,6 +60,7 @@ class TurnDetector(rtc.EventEmitter[Literal["backchannel"]]):
         model_path: str | Path | None = None,
         variant: str = "int8",
         options: dict[str, Any] | None = None,
+        reactions: bool | dict[str, Any] = False,
     ) -> None:
         """Load the model (downloaded from Hugging Face the first time). It is blocking.
 
@@ -64,10 +69,52 @@ class TurnDetector(rtc.EventEmitter[Literal["backchannel"]]):
             variant: ``int8`` or ``fp32``, when the model is downloaded.
             options: Decision settings that replace the calibrated ones, e.g.
                 ``{"eot_min_silence_ms": 400, "eot_threshold": 0.47}``.
+            reactions: True to say also which reaction fits (``pip install "livekit-plugins-euphon-vad-r[reactions]"``);
+                a dict is passed to ``Reactor.from_pretrained``, e.g. ``{"bits": 4}``. Needs ``listen_to(session)``.
         """
         super().__init__()
         self._source = (model_path, variant, options)
         self._threshold = open_listener(*self._source).logic.cfg.eot_threshold
+        self._reactor, self._agent_line, self._partial = None, "", ""
+        if reactions:
+            try:
+                from euphon_backchannel import Reactor
+            except ImportError as e:
+                raise ImportError('reactions=True needs: pip install "livekit-plugins-euphon-vad-r[reactions]"') from e
+            self._reactor = Reactor.from_pretrained(**(reactions if isinstance(reactions, dict) else {}))
+
+    def listen_to(self, session: Any) -> None:
+        """Follow the transcript and the agent's words of an ``AgentSession``, to choose the reaction."""
+        session.on("user_input_transcribed", lambda ev: self.user_said(ev.transcript, ev.is_final))
+        session.on("conversation_item_added", lambda ev: self._item(ev.item))
+
+    def _item(self, item: Any) -> None:
+        text = getattr(item, "text_content", None) or ""
+        if getattr(item, "role", "") == "assistant":
+            self._agent_line = text
+        elif getattr(item, "role", "") == "user":
+            self.user_turn_ended()
+
+    def user_turn_ended(self) -> None:
+        """The user's message was committed: the next words belong to a new turn."""
+        if self._reactor is not None:
+            self._reactor.start(self._agent_line)
+            self._partial = ""
+
+    def user_said(self, text: str, final: bool) -> None:
+        """Text of the speech recogniser for the current user turn."""
+        if self._reactor is None or not text:
+            return
+        if final:
+            self._reactor.push(text if not self._reactor._parts else " " + text)
+            self._partial = ""
+        else:
+            self._partial = text
+
+    def reaction(self) -> Any:
+        """The reaction that fits now. It runs the text model: call it off the event loop."""
+        partial = (" " + self._partial) if self._partial and self._reactor._parts else self._partial
+        return self._reactor.react(partial=partial)
 
     @property
     def model(self) -> str:
@@ -203,6 +250,9 @@ class TurnDetectorStream:
                             self._ended = event.data["probability"]
                             self._resolve(self._ended)
                         elif event.type == BACKCHANNEL and not self._agent_speaking:
+                            if self._detector._reactor is not None:
+                                r = await loop.run_in_executor(None, self._detector.reaction)
+                                event.data.update(reaction=r.type, reaction_score=round(r.score, 3), reaction_late=r.late)
                             self._detector.emit("backchannel", event)
         finally:
             self._resolve(1.0)  # never leave the session waiting: it commits after min_delay

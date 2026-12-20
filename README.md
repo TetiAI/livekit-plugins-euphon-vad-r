@@ -49,6 +49,24 @@ def on_backchannel(event):
     ...  # event.t, event.data["probability"]: your app decides what to do
 ```
 
+To know also *which* reaction fits, add [Euphon Backchannel-R](https://huggingface.co/tetiai/euphon-backchannel-r), a small text model that follows the transcript, in 98 languages:
+
+```bash
+pip install "livekit-plugins-euphon-vad-r[reactions]"
+```
+
+```python
+detector = euphon_vad_r.TurnDetector(reactions=True)   # one detector per session
+session = AgentSession(turn_handling={"turn_detection": detector, ...}, ...)
+detector.listen_to(session)                            # reads the transcript and the agent's words
+
+@detector.on("backchannel")
+def on_backchannel(event):
+    reaction = event.data["reaction"]   # "continuer", "empathy", "positive", "ouch", ... or "none"
+```
+
+`none` means that saying nothing is better. You choose the sound or the words for each reaction.
+
 The plugin only sends the event: it never speaks or plays anything. To play a sound, `BackgroundAudioPlayer` is better than `session.say()`, because its own track does not count as the agent's turn. The event never comes while the agent speaks, in the first 2 seconds of a turn, or within 2.5 seconds of the previous one. For fewer events use `TurnDetector(options={"reaction_rate": "low"})`.
 
 `python agent.py download-files` downloads the model in advance, and `model_path=` loads a local file. A complete agent is in [`examples/agent.py`](examples/agent.py).

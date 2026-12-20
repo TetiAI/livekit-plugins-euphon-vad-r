@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "livekit-plugins-euphon-vad-r"
-version = "0.2.0"
+version = "0.3.0"
 description = "Euphon VAD-R for LiveKit Agents: voice activity, end of turn and backchannel timing from audio, on your own CPU"
 readme = "README.md"
 license = "Apache-2.0"
@@ -15,6 +15,7 @@ keywords = ["livekit", "vad", "turn-detection", "end-of-turn", "voice-agent"]
 dependencies = ["livekit-agents>=1.9,<2", "euphon-vad-r>=1.1.2,<2", "numpy>=1.26"]
 
 [project.optional-dependencies]
+reactions = ["euphon-backchannel-r>=1.0,<2"]
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]
 
 [project.urls]

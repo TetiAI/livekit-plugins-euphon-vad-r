@@ -200,3 +200,17 @@ async def test_reactions_while_the_user_speaks_but_never_over_the_agent():
     await settle(stream)
     assert len(heard) == 2
     await stream.aclose()
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("EUPHON_BCR_DIR"), reason="EUPHON_BCR_DIR not set")
+async def test_the_backchannel_event_says_which_reaction():
+    detector, heard = euphon_vad_r.TurnDetector(reactions={"repo": __import__("os").environ["EUPHON_BCR_DIR"]}), []
+    detector.on("backchannel", heard.append)
+    detector.user_turn_ended()
+    detector.user_said("My dad is in the hospital.", final=True)
+    stream = detector.stream()
+    for f in audio((3.0, STORY)):
+        stream.push_audio(f)
+    await settle(stream)
+    assert heard and heard[0].data["reaction"] == "empathy"
+    await stream.aclose()
